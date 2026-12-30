@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forex position size calculator</title>
+<style>
+:root{--bg:#eef2f4;--ink:#10263a;--card:#fff;--line:#b9c6cf;--accent:#0b6e75;--bad:#a8321f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1b26;--ink:#e6eef3;--card:#172938;--line:#3b5366;--accent:#5cc3c9;--bad:#ff9b86;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.25rem}
+h1{font-size:1.6rem;line-height:1.2}
+label{display:block;margin:.75rem 0 .25rem}
+input,select{width:100%;font:inherit;padding:.65rem;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+output{display:block;margin:1.25rem 0;padding:1rem;background:var(--card);border-left:6px solid var(--accent);white-space:pre-line}
+output strong{display:block;font-size:2.4rem;font-variant-numeric:tabular-nums}
+.bad{border-color:var(--bad)}
+small{display:block}
+</style></head><body><main>
+<h1>How big should this trade be?</h1>
+<p>For USD accounts. Enter your stop loss to get a lot size that fits your risk.</p>
+<form id="f">
+<label for="pair">Pair</label><select id="pair"></select>
+<label for="balance">Account balance (USD)</label><input id="balance" type="number" step="any" value="1000">
+<label for="riskPct">Risk per trade (%)</label><input id="riskPct" type="number" step="any" value="1">
+<label for="entry">Entry price</label><input id="entry" type="number" step="any">
+<label for="stop">Stop loss price</label><input id="stop" type="number" step="any">
+<label for="target">Take profit price (optional)</label><input id="target" type="number" step="any">
+</form>
+<output id="out" aria-live="polite">Enter entry and stop loss prices.</output>
+<small>Estimate only, not financial advice. Excludes spread, commission, swap and slippage. Contract sizes vary by broker, so check yours. Trading carries a risk of loss.</small>
+</main>
+<script src="calc.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+for (const p in PAIRS) $('pair').add(new Option(p));
+function update() {
+  const out = $('out');
+  if (!$('entry').value || !$('stop').value) { out.className=''; out.textContent='Enter entry and stop loss prices.'; return; }
+  try {
+    const n = id => Number($(id).value);
+    const r = positionSize({pair:$('pair').value, balance:n('balance'), riskPct:n('riskPct'), entry:n('entry'), stop:n('stop'), target:n('target')});
+    out.className = r.lots ? '' : 'bad';
+    const big = document.createElement('strong');
+    big.textContent = r.lots ? `${r.lots.toFixed(2)} lots` : 'No trade';
+    const detail = r.lots
+      ? `${r.direction}, stop ${r.stopPips.toFixed(1)} pips\nLoss at stop: $${r.loss.toFixed(2)} of $${r.budget.toFixed(2)} allowed` + (r.rewardRisk ? `\nReward to risk: ${r.rewardRisk.toFixed(2)} : 1` : '')
+      : 'Even 0.01 lots would risk more than your limit.';
+    out.replaceChildren(big, detail);
+  } catch (e) { out.className='bad'; out.textContent=e.message; }
+}
+$('f').addEventListener('input', update);
+$('f').addEventListener('submit', e => e.preventDefault());
+</script></body></html>
